@@ -129,8 +129,15 @@ frontend/
   clave = `usuario_id` de Odoo). Un usuario necesita volver a iniciar sesión
   tras desplegar esta función para que su perfil traiga el `usuario_id`.
 - **Metadatos de capa** (`metadatos.metadata_capa`): se generan con
-  `backend/scripts/generar_metadatos_postgis.py` y alimentan la ficha del
-  panel y los sidecars `.qmd`/`.xml` de las descargas.
+  `backend/scripts/inyectar_metadatos_genericos.py`, que recorre las capas de
+  GeoServer y completa la ficha genérica (resumen heredado, REGVEN, contacto,
+  palabras clave y campos). Es idempotente y conserva los metadatos curados:
+
+  ```bash
+  docker compose exec -T backend python scripts/inyectar_metadatos_genericos.py
+  ```
+
+  Alimenta la ficha del panel y los sidecars `.qmd`/`.xml` de las descargas.
 - **Reportes PDF/Excel**: se generan en el backend (ReportLab/openpyxl). No
   usar librerías que produzcan el PDF en el navegador: los antivirus corporativos
   marcaban los binarios de jsPDF como malware.

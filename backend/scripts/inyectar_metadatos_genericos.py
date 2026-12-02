@@ -3,12 +3,17 @@
 - Recorre las capas publicadas en GeoServer.
 - Para cada capa sin metadatos, crea su ficha en `metadatos.metadata_capa`
   con los valores institucionales genéricos (los mismos que ya usa el BSD).
-- Para las fichas existentes, solo rellena los campos genéricos vacíos
-  (no sobrescribe títulos, resúmenes ni datos curados).
-- Asegura contacto, palabras clave y campos para todas las capas.
+- Normaliza el CRS a REGVEN (EPSG:4189) en todas las fichas.
+- Para las fichas existentes, rellena solo los campos genéricos vacíos
+  (no sobrescribe títulos, resúmenes ni datos curados) y asegura contacto,
+  palabras clave y estructura de campos.
+- Es idempotente: se puede ejecutar varias veces sin duplicar datos.
 
 Uso (dentro del contenedor del backend, con el .env cargado):
     python scripts/inyectar_metadatos_genericos.py
+
+En producción:
+    docker compose exec -T backend python scripts/inyectar_metadatos_genericos.py
 """
 import asyncio
 import json
