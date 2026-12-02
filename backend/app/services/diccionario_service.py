@@ -88,9 +88,6 @@ def _layer_warnings(
     geom_meta = (meta.get("tipo_geometria") or "").strip()
     if geom_meta and "*" in geom_meta:
         warnings.append("Tipo de geometría genérico (MULTI*)")
-    epsg = layer.get("epsg")
-    if "EPSG:4326" in (meta.get("resumen") or "") and epsg and int(epsg) != 4326:
-        warnings.append("El resumen cita EPSG:4326")
     return warnings
 
 
