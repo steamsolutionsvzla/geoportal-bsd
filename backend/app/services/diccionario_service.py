@@ -27,6 +27,14 @@ logger = logging.getLogger("app.services.diccionario")
 GIS_PREFIX = "gis_"
 COUNT_CONCURRENCY = 6
 
+# Resumen único del diccionario mientras los metadatos no estén validados.
+RESUMEN_HEREDADO = (
+    "Datos heredados. Los metadatos de esta capa fueron generados "
+    "automáticamente a partir de la información contenida en el propio "
+    "conjunto de datos (atributos, sistema de referencia y extensión). "
+    "No cuentan con validación externa."
+)
+
 # Caché en proceso: {"at": epoch, "data": dict}
 _cache: Dict[str, Any] = {"at": 0.0, "data": None}
 _cache_lock = asyncio.Lock()
@@ -323,7 +331,7 @@ async def build_catalog(pool) -> Dict[str, Any]:
             "table": table,
             "key": key,
             "title": (meta or {}).get("titulo") or "",
-            "abstract": (meta or {}).get("resumen") or "",
+            "abstract": RESUMEN_HEREDADO,
             "keywords": (meta or {}).get("palabras_clave") or "",
             "license": (meta or {}).get("licencias") or "",
             "identifier": (meta or {}).get("identificador") or "",

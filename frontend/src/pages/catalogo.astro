@@ -112,6 +112,24 @@ import '../styles/catalogo.css';
       <div class="cat-skeleton"></div>
     </div>
 
+    <nav class="cat-pagination" id="cat-pagination" aria-label="Paginación del diccionario" hidden>
+      <button type="button" class="cat-page-btn" id="cat-prev" aria-label="Página anterior">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        <span>Anterior</span>
+      </button>
+      <span class="cat-page-info" id="cat-page-info" aria-live="polite">Página 1 de 1</span>
+      <button type="button" class="cat-page-btn" id="cat-next" aria-label="Página siguiente">
+        <span>Siguiente</span>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </nav>
+
     <div class="cat-empty" id="cat-empty" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

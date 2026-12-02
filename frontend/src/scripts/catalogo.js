@@ -8,7 +8,10 @@ const state = {
   schema: '',
   collapsed: new Set(),
   loading: false,
+  page: 1,
 };
+
+const PAGE_SIZE = 10;
 
 const PALETTE = ['#2d5296', '#0f766e', '#b45309', '#7c3aed', '#c1584a', '#0369a1', '#4d7c0f'];
 
@@ -23,6 +26,10 @@ const exportBtn = $('cat-export');
 const qInput = $('cat-q');
 const schemaSelect = $('cat-schema');
 const toggleAllBtn = $('cat-toggle-all');
+const paginationEl = $('cat-pagination');
+const prevBtn = $('cat-prev');
+const nextBtn = $('cat-next');
+const pageInfoEl = $('cat-page-info');
 
 const nf = new Intl.NumberFormat('es-VE');
 const fmt = (n) => (n === null || n === undefined ? '—' : nf.format(n));
@@ -185,7 +192,7 @@ function groupHtml(layer) {
         </span>
         <span class="cat-g-badges">
           ${layer.geom ? `<span class="cat-badge geom">${esc(layer.geom)}</span>` : ''}
-          ${layer.epsg ? `<span class="cat-badge">EPSG:${esc(layer.epsg)}</span>` : ''}
+          ${layer.epsg ? `<span class="cat-badge">REGVEN:${esc(layer.epsg)}</span>` : ''}
           <span class="cat-badge">${fmt(layer.features)} objetos</span>
           <span class="cat-badge" title="Fuente de la capa">
             ${esc(layer.fuente || 'Datos heredados')}
@@ -253,14 +260,66 @@ function emptySchemaHtml(schema) {
     </section>`;
 }
 
+/* ------------------------------------------------------------------ */
+/* Paginación                                                          */
+/* ------------------------------------------------------------------ */
+function paginarSchemas(schemas) {
+  const filas = schemas.flatMap((schema) =>
+    schema.layers.map((layer) => ({ schema, layer })),
+  );
+  const total = filas.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  state.page = Math.min(Math.max(1, state.page), totalPages);
+
+  const inicio = (state.page - 1) * PAGE_SIZE;
+  const visibles = filas.slice(inicio, inicio + PAGE_SIZE);
+
+  const grupos = [];
+  const porNombre = new Map();
+  for (const { schema, layer } of visibles) {
+    let grupo = porNombre.get(schema.name);
+    if (!grupo) {
+      grupo = { ...schema, layers: [], empty: false };
+      porNombre.set(schema.name, grupo);
+      grupos.push(grupo);
+    }
+    grupo.layers.push(layer);
+  }
+
+  // Los esquemas sin capas vectoriales se muestran al final de la última
+  // página, sin contar dentro de las 10 capas.
+  if (state.page === totalPages) {
+    for (const schema of schemas) {
+      if (schema.empty && !schema.layers.length) grupos.push(schema);
+    }
+  }
+
+  return { grupos, total, totalPages, inicio };
+}
+
+function renderPagination({ total, totalPages, inicio }) {
+  const multiple = totalPages > 1;
+  paginationEl.hidden = !multiple;
+  if (!multiple) return;
+
+  prevBtn.disabled = state.page <= 1;
+  nextBtn.disabled = state.page >= totalPages;
+
+  const desde = total ? inicio + 1 : 0;
+  const hasta = Math.min(inicio + PAGE_SIZE, total);
+  pageInfoEl.textContent =
+    `Página ${state.page} de ${totalPages} · ${fmt(desde)}–${fmt(hasta)} de ${fmt(total)} capas`;
+}
+
 function renderList() {
   if (!state.data) return;
 
   const schemas = filteredSchemas();
-  const layers = schemas.flatMap((schema) => schema.layers);
-  const fields = layers.reduce((sum, layer) => sum + layer.fields.length, 0);
+  const todos = schemas.flatMap((schema) => schema.layers);
+  const fields = todos.reduce((sum, layer) => sum + layer.fields.length, 0);
+  const { grupos, total, totalPages, inicio } = paginarSchemas(schemas);
 
-  listEl.innerHTML = schemas
+  listEl.innerHTML = grupos
     .map(
       (schema) => `
         <div class="cat-schema-block">
@@ -269,27 +328,29 @@ function renderList() {
               ? schema.layers.map(groupHtml).join('')
               : emptySchemaHtml(schema)
           }
-        </div>`
+        </div>`,
     )
     .join('');
 
-  const hasResults = schemas.length > 0;
+  const hasResults = grupos.length > 0;
   listEl.hidden = !hasResults;
   emptyEl.hidden = hasResults;
+
+  renderPagination({ total, totalPages, inicio });
 
   if (hasResults) {
     const filtered = Boolean(state.query.trim() || state.schema);
     const updated = clock(state.data.generated_at);
     statusEl.classList.remove('is-error');
     statusEl.textContent = filtered
-      ? `${fmt(layers.length)} capas visibles · ${fmt(fields)} campos`
-      : `${fmt(layers.length)} capas · ${fmt(fields)} campos · actualizado ${updated}`;
+      ? `${fmt(total)} capas visibles · ${fmt(fields)} campos`
+      : `${fmt(total)} capas · ${fmt(fields)} campos · actualizado ${updated}`;
   } else {
     statusEl.textContent = '0 capas con los filtros actuales';
   }
 
   const allCollapsed =
-    layers.length > 0 && layers.every((layer) => state.collapsed.has(layer.key));
+    todos.length > 0 && todos.every((layer) => state.collapsed.has(layer.key));
   toggleAllBtn.textContent = allCollapsed ? 'Expandir todo' : 'Contraer todo';
 }
 
@@ -338,6 +399,7 @@ async function load({ refresh = false } = {}) {
       throw new Error(`El servidor respondió ${res.status}.`);
     }
     state.data = await res.json();
+    state.page = 1;
     fillSchemaSelect();
     renderKpis();
     renderList();
@@ -405,13 +467,33 @@ function wireEvents() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       state.query = qInput.value;
+      state.page = 1;
       renderList();
     }, 140);
   });
 
   schemaSelect.addEventListener('change', () => {
     state.schema = schemaSelect.value;
+    state.page = 1;
     renderList();
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (state.page <= 1) return;
+    state.page -= 1;
+    renderList();
+    listEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  nextBtn.addEventListener('click', () => {
+    const totalPages = Math.max(
+      1,
+      Math.ceil(filteredSchemas().flatMap((schema) => schema.layers).length / PAGE_SIZE),
+    );
+    if (state.page >= totalPages) return;
+    state.page += 1;
+    renderList();
+    listEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   toggleAllBtn.addEventListener('click', () => {

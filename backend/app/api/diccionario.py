@@ -48,7 +48,7 @@ async def exportar(
     refresh: bool = Query(False, description="Recalcula antes de exportar."),
     user: CurrentUser = Depends(catalogo_area),
 ):
-    """Excel del diccionario (Resumen · Capas · Calidad · Campos)."""
+    """Excel del diccionario: una única hoja ``Campos``."""
     pool = get_pool()
     data = await get_catalog(pool, refresh=refresh, ttl=0.0)
     content = build_workbook(data)
