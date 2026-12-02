@@ -4,7 +4,7 @@ Uso (desde la raíz del repo):
     backend/venv/Scripts/python.exe backend/scripts/export_estados_geojson.py \
         --password 0907
 
-El archivo generado se sirve desde frontend/public/data/estados-venezuela.geojson
+El archivo generado se sirve desde frontend/public/data/estados-venezuela.json
 y es la fuente principal del filtro de estados: así el geoportal no depende de
 que la capa exista en GeoServer.
 """
@@ -24,7 +24,7 @@ DEFAULT_OUTPUT = (
     / "frontend"
     / "public"
     / "data"
-    / "estados-venezuela.geojson"
+    / "estados-venezuela.json"
 )
 
 

@@ -5,7 +5,7 @@ import { apiFetch } from './utils.js';
 
 const LICENSES_ENDPOINT = '/api/v1/manager/licenses';
 // Límites estadales desde el GeoJSON estático: no dependen de GeoServer.
-const STATES_ENDPOINT = '/data/estados-venezuela.geojson';
+const STATES_ENDPOINT = '/data/estados-venezuela.json';
 
 const STATUS = {
   // `color`/`line` son la simbología del mapa (verde vigente / rojo culminada).

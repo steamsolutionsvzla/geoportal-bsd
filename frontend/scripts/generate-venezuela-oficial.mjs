@@ -12,7 +12,7 @@ import * as turf from '@turf/turf';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const statesPath = path.join(root, 'public', 'data', 'estados-venezuela.geojson');
+const statesPath = path.join(root, 'public', 'data', 'estados-venezuela.json');
 const officialPath = path.join(root, 'src', 'assets', 'venezuela-oficial.json');
 
 const states = JSON.parse(fs.readFileSync(statesPath, 'utf8'));

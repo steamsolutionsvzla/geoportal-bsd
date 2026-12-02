@@ -43,7 +43,7 @@ import {
   obtenerOrganizacion, obtenerOrganizacionShowroom, abrirPanelOrganizacion, construirGruposDesdeCarpetas
 } from './org-panel.js';
 import { openFeaturePopup, closeFeaturePopup } from './feature-popup.js';
-import { beginBusy, endBusy, resetBusy } from './busy-overlay.js';
+import { beginBusy, endBusy } from './busy-overlay.js';
 import { initCoordinateFilter } from './coord-filter.js';
 import { initShareView, applySharedView } from './share.js';
 import { attachLayerAttrTableEvents } from './attr-table.js';
@@ -143,7 +143,7 @@ function mostrarCargando(mostrar, mensaje = 'Cargando datos…') {
 }
 
 // Evita que una petición inicial deje la interfaz bloqueada para siempre.
-function signalTimeout(ms = 20000) {
+function signalTimeout(ms = 60000) {
   try {
     return typeof AbortSignal !== 'undefined' && AbortSignal.timeout
       ? AbortSignal.timeout(ms)
@@ -235,14 +235,34 @@ document.addEventListener('DOMContentLoaded', async () => {
         // puede tocar nada entre una petición y la siguiente.
         beginBusy('Cargando datos…');
         const initWatchdog = setTimeout(() => {
-          console.warn('La carga inicial tardó demasiado; se libera la interfaz.');
-          resetBusy();
-          mostrarError('La carga inicial está tardando demasiado. Revisa la conexión con el servidor.');
-        }, 25000);
+          console.warn('La carga inicial tarda más de lo normal; se mantiene el indicador.');
+          beginBusy('La carga está tardando más de lo normal…');
+        }, 60000);
         try {
-          await loadWorkspaces();
+          // Las cargas independientes van en paralelo para reducir el tiempo
+          // total de arranque (workspaces, sesión, estilos y estados).
+          const estilosPromise = fetchStyles()
+            .then((styles) => {
+              styles.forEach(s => stylesMap.set(s.layer_name, s));
+              applySavedStyleColors(stylesMap);
+            })
+            .catch((e) => {
+              console.warn('No se pudieron cargar estilos:', e);
+            });
 
-          const usuario = await esperarSesion();
+          const estadosPromise = IS_SHOWROOM
+            ? Promise.resolve()
+            : cargarCapaEstadosVenezuela().catch((e) => {
+                console.warn('No se pudo cargar la capa de estados:', e);
+              });
+
+          const [, usuario] = await Promise.all([
+            loadWorkspaces(),
+            esperarSesion(),
+            estilosPromise,
+            estadosPromise,
+          ]);
+
           const esAnalista = usuario?.rol === ROL_ANALISTA;
 
           // Herramientas de mapa disponibles desde el inicio (dibujo solo analista).
@@ -255,23 +275,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             },
           });
 
-          // Cargar estilos guardados por el analista
-          try {
-            const styles = await fetchStyles();
-            styles.forEach(s => stylesMap.set(s.layer_name, s));
-            applySavedStyleColors(stylesMap);
-          } catch (e) {
-            console.warn('No se pudieron cargar estilos:', e);
-          }
-
           if (!IS_SHOWROOM) {
             // El área de análisis no depende de la capa de estados: se monta
             // primero para que esté disponible aunque los estados tarden.
             if (esAnalista) {
               setupAreaFilter({ onRequestDraw: () => startPolygonTool() });
             }
-
-            await cargarCapaEstadosVenezuela();
 
             const hayEstados = Boolean(estadosGeoJsonCache?.features?.length);
             if (hayEstados) {
@@ -948,9 +957,9 @@ function bringMapLabelsToFront(map) {
 async function cargarDatosEstados() {
   // Fuente principal: GeoJSON estático del frontend.
   try {
-    const response = await fetch('/data/estados-venezuela.geojson', {
+    const response = await fetch('/data/estados-venezuela.json', {
       cache: 'force-cache',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(60000),
     });
     if (response.ok) {
       return await response.json();
