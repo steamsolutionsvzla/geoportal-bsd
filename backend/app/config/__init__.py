@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     HEAVY_LAYER_MIN_FEATURES: int = 50000
     HEAVY_LAYER_MIN_MB: int = 20
 
+    # Token compartido para invalidar la caché de GeoJSON/catálogo desde Odoo
+    # (endpoint POST /api/v1/admin/cache/invalidate). Vacío = endpoint
+    # deshabilitado.
+    CACHE_INVALIDATE_TOKEN: str = ""
+
     # -------------------------------------------------------------------
     # Odoo / Geoportal: el backend hace de proxy hacia Odoo.
     # -------------------------------------------------------------------

@@ -6,12 +6,17 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 
 from app.api.deps import role_guard
+from app.config import settings
 from app.db.database import get_pool
 from app.models.user import CurrentUser, Rol
-from app.services.geoserver_service import GeoServerService
+from app.services.geoserver_service import (
+    GeoServerService,
+    clear_catalog_cache,
+    clear_geodata_cache,
+)
 from app.services.layer_service import count_table_features
 
 logger = logging.getLogger("app.api.admin")
@@ -183,3 +188,24 @@ async def admin_bloques(user: CurrentUser = Depends(role_guard(Rol.ADMIN, Rol.GE
 
     bloques.sort(key=lambda b: str(b["bloque"]).casefold())
     return {"bloques": bloques, "total": len(bloques)}
+
+
+@router.post("/cache/invalidate")
+async def invalidate_cache(
+    x_cache_invalidate_token: str = Header("", alias="X-Cache-Invalidate-Token"),
+):
+    """Invalida la caché de GeoJSON y del catálogo de GeoServer.
+
+    Lo llama Odoo (botón "Invalidar caché" del formulario de capa) con el
+    token compartido ``CACHE_INVALIDATE_TOKEN``. Sin token configurado, el
+    endpoint queda deshabilitado.
+    """
+    token = (settings.CACHE_INVALIDATE_TOKEN or "").strip()
+    if not token:
+        raise HTTPException(503, "Invalidación de caché no configurada en el backend.")
+    if x_cache_invalidate_token != token:
+        raise HTTPException(403, "Token de invalidación inválido.")
+    clear_geodata_cache()
+    clear_catalog_cache()
+    logger.info("Caché de GeoJSON/catálogo invalidada por Odoo.")
+    return {"status": "ok", "cleared": True}
