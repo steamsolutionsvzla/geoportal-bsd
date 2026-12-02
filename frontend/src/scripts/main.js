@@ -252,9 +252,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
           const estadosPromise = IS_SHOWROOM
             ? Promise.resolve()
-            : cargarCapaEstadosVenezuela().catch((e) => {
-                console.warn('No se pudo cargar la capa de estados:', e);
-              });
+            : estilosPromise
+                .then(() => cargarCapaEstadosVenezuela())
+                .catch((e) => {
+                  console.warn('No se pudo cargar la capa de estados:', e);
+                });
 
           const [, usuario] = await Promise.all([
             loadWorkspaces(),
