@@ -337,12 +337,11 @@ async def main():
                         """
                         INSERT INTO metadatos.metadata_campo
                             (metadata_id, nombre, tipo, nulos, unicos, ejemplo)
-                        VALUES ($1, $2, $3, $4, FALSE, '')
+                        VALUES ($1, $2, $3, 0, 0, '')
                         """,
                         meta_id,
                         field["column_name"],
                         field["data_type"],
-                        field["is_nullable"] == "YES",
                     )
 
             print(f"OK {identifier} -> id={meta_id}")
