@@ -13,7 +13,9 @@ Uso (dentro del contenedor del backend, con el .env cargado):
 import asyncio
 import json
 import os
+import re
 import sys
+import unicodedata
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -68,30 +70,48 @@ def _keywords(native: str, fields: list[str]) -> list[str]:
     return keys
 
 
-async def _resolve_geometry(conn, native: str):
-    row = await conn.fetchrow(
+def _normalize(text: str) -> str:
+    text = unicodedata.normalize("NFKD", str(text or ""))
+    text = text.encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+
+
+async def _resolve_geometry(conn, native: str, workspace: str = ""):
+    rows = await conn.fetch(
         """
         SELECT f_table_schema, f_geometry_column, "type", srid
         FROM geometry_columns
         WHERE lower(f_table_name) = lower($1)
-        ORDER BY CASE WHEN f_table_schema LIKE 'gis_%' THEN 0 ELSE 1 END
-        LIMIT 1
+        ORDER BY f_table_schema
         """,
         native,
     )
-    if row:
-        return dict(row)
-    row = await conn.fetchrow(
+    if rows:
+        tokens = [t for t in _normalize(workspace).split("_") if len(t) > 3]
+        for row in rows:
+            schema_norm = _normalize(row["f_table_schema"])
+            if any(token in schema_norm for token in tokens):
+                return dict(row)
+        return dict(rows[0])
+
+    rows = await conn.fetch(
         """
         SELECT r_table_schema AS f_table_schema, NULL AS f_geometry_column,
                'RASTER' AS "type", srid
         FROM raster_columns
         WHERE lower(r_table_name) = lower($1)
-        LIMIT 1
+        ORDER BY r_table_schema
         """,
         native,
     )
-    return dict(row) if row else {}
+    if rows:
+        tokens = [t for t in _normalize(workspace).split("_") if len(t) > 3]
+        for row in rows:
+            schema_norm = _normalize(row["f_table_schema"])
+            if any(token in schema_norm for token in tokens):
+                return dict(row)
+        return dict(rows[0])
+    return {}
 
 
 async def _table_fields(conn, schema: str, table: str):
@@ -165,7 +185,7 @@ async def main():
             layer_name = layer.get("name") or native
             workspace = ident.split(":")[0] if ":" in ident else ""
 
-            geo = await _resolve_geometry(conn, native)
+            geo = await _resolve_geometry(conn, native, workspace)
             schema = geo.get("f_table_schema") or workspace
             table = native
             geom_type = geo.get("type")
