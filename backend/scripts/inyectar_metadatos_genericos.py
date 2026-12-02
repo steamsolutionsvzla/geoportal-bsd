@@ -183,15 +183,17 @@ async def main():
             now = datetime.now()
 
             existing = await conn.fetchval(
-                """
-                SELECT id FROM metadatos.metadata_capa
-                WHERE lower(trim(identificador)) = lower(trim($1))
-                   OR lower(trim(nombre_tabla_capa)) = lower(trim($2))
-                LIMIT 1
-                """,
+                "SELECT id FROM metadatos.metadata_capa "
+                "WHERE lower(trim(identificador)) = lower(trim($1)) LIMIT 1",
                 identifier,
-                native,
             )
+            if not existing:
+                existing = await conn.fetchval(
+                    "SELECT id FROM metadatos.metadata_capa "
+                    "WHERE lower(trim(nombre_tabla_capa)) = lower(trim($1)) "
+                    "ORDER BY id LIMIT 1",
+                    native,
+                )
 
             if existing:
                 await conn.execute(
