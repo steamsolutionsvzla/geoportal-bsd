@@ -137,21 +137,33 @@ function areaEls() {
 let areaPickMode = false;
 let areaPickFeedbackTimer = null;
 
-// Capas poligonales activas que pueden usarse como área de análisis.
+// Capas poligonales ACTIVAS que pueden usarse como área de análisis.
+// La lista se arma solo con las capas encendidas en el mapa. No se exige
+// que tengan etiqueta de nombre configurada: una capa activa sin etiqueta
+// también debe aparecer (sus entidades caen a "Entidad N").
 function capasPoligonalesDisponibles() {
   const map = getMap();
   return getAvailableLayers().filter((layer) => {
-    if (layer.type !== 'fill') return false;
+    if (!esCapaPoligonal(layer)) return false;
     const shortName = (layer.id || '').split(':').pop();
     if (esCapa(shortName, DIVISION_LAYER_BASE)) return false;
-    // La caché de datos puede conservar capas apagadas: solo ofrecer las activas.
-    if (!map?.getSource(`source-${layer.id}`)) return false;
-    const data = getLayerRawData(layer.id);
-    return Boolean(data?.features?.some((f) => {
-      const tipo = f?.geometry?.type;
-      return tipo === 'Polygon' || tipo === 'MultiPolygon';
-    }));
+    return Boolean(map?.getSource(`source-${layer.id}`));
   });
+}
+
+function esCapaPoligonal(layer) {
+  const tipo = String(layer?.type || '').toLowerCase();
+  if (tipo === 'raster') return false;
+  if (['fill', 'polygon', 'poligono', 'polígono',
+    'multipolygon', 'multipolígono'].includes(tipo)) {
+    return true;
+  }
+  // Algunas capas llegan sin tipo fiable: se detecta por su geometría.
+  const data = getLayerRawData(layer.id);
+  return Boolean(data?.features?.some((f) => {
+    const gt = f?.geometry?.type;
+    return gt === 'Polygon' || gt === 'MultiPolygon';
+  }));
 }
 
 function renderAreaLayerOptions() {
@@ -486,6 +498,7 @@ export function setupAreaFilter({ onRequestDraw = null } = {}) {
       const data = getLayerRawData(layerId);
       if (!data?.features?.length) {
         setAreaError('La capa no tiene datos cargados. Vuelve a activarla en el mapa.');
+        if (els.layerSelect) els.layerSelect.value = layerId;
         return;
       }
 
@@ -504,6 +517,7 @@ export function setupAreaFilter({ onRequestDraw = null } = {}) {
       } catch (error) {
         console.error('Error al usar la capa como área:', error);
         setAreaError(error?.message || 'No se pudo usar la capa como área.');
+        if (els.layerSelect) els.layerSelect.value = layerId;
       }
     });
   }

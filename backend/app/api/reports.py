@@ -10,6 +10,7 @@ import io
 import logging
 import re
 from datetime import datetime
+from html import escape as _html_escape
 from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import quote
 
@@ -48,6 +49,10 @@ PAGE_W, PAGE_H = A4
 
 # Claves de atributo que se excluyen del detalle Excel (igual que en el cliente).
 _EXCLUDED_KEYS = {"id", "geoid", "gid", "objectid"}
+
+# Tope de filas por capa en el PDF: con miles de elementos el reporte se vuelve
+# inmanejable; el Excel conserva el detalle completo.
+MAX_PDF_ROWS_PER_LAYER = 500
 
 
 class ReportRequest(BaseModel):
@@ -148,6 +153,110 @@ class NumberedCanvas(_canvas.Canvas):
         self.drawRightString(PAGE_W - MARGIN, 6 * mm, f"Página {self._pageNumber} de {total}")
         self.drawString(MARGIN, 6 * mm, f"Generado: {fecha}")
         self.restoreState()
+
+
+def _attr_headers(items: List[Dict[str, Any]]) -> List[str]:
+    """Columnas de la tabla de atributos, en orden de aparición."""
+    headers: List[str] = []
+    for props in items or []:
+        for key in (props or {}):
+            if key not in headers and not _is_excluded(key):
+                headers.append(key)
+    return headers
+
+
+def _attr_value(value: Any, max_len: int = 220) -> str:
+    if value is None or value == "":
+        return "—"
+    if isinstance(value, bool):
+        return "Sí" if value else "No"
+    if isinstance(value, dict):
+        try:
+            import json
+            value = json.dumps(value, ensure_ascii=False)
+        except Exception:
+            value = str(value)
+    elif isinstance(value, list):
+        value = ", ".join(str(v) for v in value)
+    text = str(value).strip()
+    if len(text) > max_len:
+        text = text[: max_len - 1] + "…"
+    return text or "—"
+
+
+def _build_attribute_tables(req: ReportRequest, section_style) -> list:
+    """Un bloque de tabla por capa con los atributos de los elementos filtrados."""
+    flow = []
+    detalle = req.detalle or {}
+    if not any(lista for lista in detalle.values()):
+        return flow
+
+    cell_style = ParagraphStyle(
+        "AttrCell", fontName="Helvetica", fontSize=6.4, leading=7.6,
+        textColor=colors.HexColor("#1F2937"),
+    )
+    head_style = ParagraphStyle(
+        "AttrHead", fontName="Helvetica-Bold", fontSize=6.4, leading=7.6,
+        textColor=colors.white,
+    )
+    sub_style = ParagraphStyle(
+        "AttrLayer", fontName="Helvetica-Bold", fontSize=9,
+        textColor=PRIMARY, leading=11, spaceBefore=2 * mm, spaceAfter=1.5 * mm,
+    )
+
+    flow.append(Paragraph("Tabla de atributos de los elementos", section_style))
+    content_width = PAGE_W - 2 * MARGIN
+
+    for capa, lista in detalle.items():
+        todos = [p for p in (lista or []) if isinstance(p, dict)]
+        if not todos:
+            continue
+
+        total_items = len(todos)
+        headers = _attr_headers(todos)
+        items = todos[:MAX_PDF_ROWS_PER_LAYER]
+        flow.append(Paragraph(
+            f"{_html_escape(str(capa))} · {total_items} elemento(s)", sub_style))
+
+        if not headers:
+            flow.append(Paragraph("Sin atributos para mostrar.", cell_style))
+            continue
+
+        n_cols = len(headers) + 1
+        first_w = 8 * mm
+        rest_w = max((content_width - first_w) / len(headers), 10 * mm)
+        col_widths = [first_w] + [rest_w] * len(headers)
+
+        data = [[Paragraph("#", head_style)] +
+                [Paragraph(_html_escape(h), head_style) for h in headers]]
+        for i, props in enumerate(items, start=1):
+            data.append(
+                [Paragraph(str(i), cell_style)] +
+                [Paragraph(_html_escape(_attr_value(props.get(h))), cell_style)
+                 for h in headers]
+            )
+
+        table = Table(data, colWidths=col_widths, repeatRows=1)
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), SECONDARY),
+            ("GRID", (0, 0), (-1, -1), 0.25, GREY_BORDER),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHT_GREY]),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        flow.append(table)
+        if total_items > len(items):
+            flow.append(Paragraph(
+                f"Se muestran los primeros {len(items)} de {total_items} elementos. "
+                "Descargue el Excel para el detalle completo.",
+                cell_style,
+            ))
+        flow.append(Spacer(1, 4 * mm))
+
+    return flow
 
 
 def _build_pdf(req: ReportRequest, stats: Optional[Dict[str, Any]] = None) -> bytes:
@@ -305,6 +414,9 @@ def _build_pdf(req: ReportRequest, stats: Optional[Dict[str, Any]] = None) -> by
                 stats["has_map"] = True
         except Exception as e:
             logger.warning("No se pudo incrustar la imagen del mapa en el PDF: %s", e)
+
+    # Tabla de atributos de los elementos que caen dentro del filtro.
+    story.extend(_build_attribute_tables(req, section_style))
 
     doc.build(story, canvasmaker=NumberedCanvas)
     return buf.getvalue()

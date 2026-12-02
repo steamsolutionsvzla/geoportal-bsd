@@ -32,8 +32,12 @@ const LABEL_CANDIDATES = ['nombre', 'name', 'entidad', 'bloque', 'titulo', 'titl
 let areaCollection = null;
 let areaLabelKey = null;
 let areaFileName = '';
-let areaSourceType = ''; // 'file' | 'drawn'
+let areaSourceType = ''; // 'file' | 'drawn' | 'layer'
 let selectedAreaIndex = null;
+// Las etiquetas sobre el área están desactivadas: el texto se sale de los
+// polígonos pequeños y requiere ajuste manual. El nombre de la entidad se
+// sigue viendo en el selector lateral y en el filtro.
+let areaShowLabels = false;
 
 // Coordenada interior calculada para la etiqueta de cada entidad.
 // Se recalcula solo al cargar/cambiar el área o el campo de etiqueta;
@@ -491,6 +495,13 @@ function renderAreaLabels() {
   const features = getAreaFeatures();
   const puntos = [];
 
+  if (!areaShowLabels) {
+    const source = map.getSource(AREA_LABEL_SOURCE_ID);
+    if (source) source.setData({ type: 'FeatureCollection', features: [] });
+    bringAreaToFront();
+    return;
+  }
+
   features.forEach((feature, index) => {
     const coords = areaLabelPositions[index];
     if (!coords) return;
@@ -530,7 +541,7 @@ function ajustarVista(features) {
   } catch (_) { /* geometría inválida */ }
 }
 
-function aplicarColeccion(collection, { labelKey, fileName, sourceType, fit = true }) {
+function aplicarColeccion(collection, { labelKey, fileName, sourceType, fit = true, showLabels = false }) {
   const map = asegurarCapa();
   if (!map) return;
 
@@ -540,6 +551,7 @@ function aplicarColeccion(collection, { labelKey, fileName, sourceType, fit = tr
   areaLabelKey = labelKey || null;
   areaFileName = fileName || '';
   areaSourceType = sourceType || 'file';
+  areaShowLabels = showLabels !== false;
 
   const source = map.getSource(AREA_SOURCE_ID);
   if (source) source.setData(collection);
@@ -593,7 +605,7 @@ export function setAreaFromFeatures(features, { fileName = '', sourceType = 'lay
   const fieldKeys = obtenerClavesCampos(validas);
   const labelKey = detectarClaveEtiqueta(validas, fieldKeys);
 
-  aplicarColeccion(collection, { labelKey, fileName, sourceType, fit: true });
+  aplicarColeccion(collection, { labelKey, fileName, sourceType, fit: true, showLabels: false });
 
   return { collection, fieldKeys, labelKey, fileName, sourceType, skipped: omitidas };
 }
@@ -646,6 +658,7 @@ export function clearAreaLayer() {
   areaLabelKey = null;
   areaFileName = '';
   areaSourceType = '';
+  areaShowLabels = false;
   selectedAreaIndex = null;
   areaLabelPositions = [];
 }

@@ -405,7 +405,7 @@ function buildFilterSummaryHtml() {
   html += `</tbody></table></div>`;
   if (capasContadas > 0) {
     html += `<div class="info-total"><span>Total de puntos en el estado</span><b>${totalPuntosGeneral}</b></div>`;
-    html += `<button type="button" id="downloadPdfBtn" class="info-btn info-btn-primary">Descargar datos en PDF</button>`;
+    html += `<button type="button" id="downloadPdfBtn" class="info-btn info-btn-pdf">Descargar datos en PDF</button>`;
     html += `<button type="button" id="downloadExcelBtn" class="info-btn info-btn-success">Descargar tablas en Excel</button>`;
   }
   html += `<button type="button" id="clearFilterEstadoBtn" class="info-btn info-btn-danger" style="margin-top:8px;">✕ Quitar filtro de estado</button>`;
@@ -427,7 +427,7 @@ function buildAreaFilterSummaryHtml() {
   html += `</tbody></table></div>`;
   if (capasContadas > 0) {
     html += `<div class="info-total"><span>Total de puntos en el área</span><b>${totalElementos}</b></div>`;
-    html += `<button type="button" id="downloadPdfBtnArea" class="info-btn info-btn-primary">Descargar datos en PDF</button>`;
+    html += `<button type="button" id="downloadPdfBtnArea" class="info-btn info-btn-pdf">Descargar datos en PDF</button>`;
     html += `<button type="button" id="downloadExcelBtnArea" class="info-btn info-btn-success">Descargar tablas en Excel</button>`;
     html += `<button type="button" id="downloadZipBtnArea" class="info-btn info-btn-dark">Descargar resultados (ZIP)</button>`;
     html += `<button type="button" id="dataPackageBtnArea" class="info-btn info-btn-dark">Guardar como paquete de datos</button>`;
@@ -457,7 +457,7 @@ function buildIntersectionFilterSummaryHtml() {
   html += `</tbody></table></div>`;
   if (capasContadas > 0) {
     html += `<div class="info-total"><span>Total en la intersección</span><b>${totalElementos}</b></div>`;
-    html += `<button type="button" id="downloadPdfBtnInterseccion" class="info-btn info-btn-primary">Descargar datos en PDF</button>`;
+    html += `<button type="button" id="downloadPdfBtnInterseccion" class="info-btn info-btn-pdf">Descargar datos en PDF</button>`;
     html += `<button type="button" id="downloadExcelBtnInterseccion" class="info-btn info-btn-success">Descargar tablas en Excel</button>`;
     html += `<button type="button" id="downloadZipBtnInterseccion" class="info-btn info-btn-dark">Descargar resultados (ZIP)</button>`;
     html += `<button type="button" id="dataPackageBtnInterseccion" class="info-btn info-btn-dark">Guardar como paquete de datos</button>`;
