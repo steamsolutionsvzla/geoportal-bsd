@@ -57,6 +57,14 @@ IGNORED_FIELDS = {
 }
 
 
+def _crs_name(epsg):
+    if epsg == 4189:
+        return "REGVEN"
+    if epsg == 4326:
+        return "WGS 84"
+    return f"EPSG:{epsg}" if epsg else None
+
+
 def _keywords(native: str, fields: list[str]) -> list[str]:
     keys = list(KEYWORDS_BASE)
     seen = {k.lower() for k in keys}
@@ -158,7 +166,7 @@ def _summary(native, schema, table, geom_type, count, epsg, fields, layer_name):
         "── INFORMACIÓN GEOMÉTRICA ──",
         f"  Tipo de geometría:   {geom_type or '—'}",
         f"  Número de entidades: {count if count is not None else '—'}",
-        f"  Sistema de referencia: EPSG:{epsg}" if epsg else "  Sistema de referencia: —",
+        f"  Sistema de referencia: {_crs_name(epsg)} (EPSG:{epsg})" if epsg else "  Sistema de referencia: -",
         "",
         "── ESTRUCTURA DE ATRIBUTOS ──",
         f"  Número de campos: {len(fields)}",
@@ -235,6 +243,7 @@ async def main():
                            derechos = COALESCE(NULLIF(derechos, ''), $8),
                            restricciones = COALESCE(NULLIF(restricciones, ''), $9),
                            crs_epsg = COALESCE(crs_epsg, $10),
+                           crs_nombre = CASE WHEN $16 IS NOT NULL THEN $16 ELSE crs_nombre END,
                            tipo_geometria = COALESCE(NULLIF(tipo_geometria, ''), $11),
                            num_entidades = COALESCE(num_entidades, $12),
                            num_campos = COALESCE(NULLIF(num_campos, 0), $13),
@@ -257,6 +266,7 @@ async def main():
                     len(fields),
                     schema,
                     table,
+                    _crs_name(epsg),
                 )
                 meta_id = existing
                 updated += 1
@@ -292,7 +302,7 @@ async def main():
                     RIGHTS,
                     RESTRICTIONS,
                     epsg,
-                    f"EPSG:{epsg}" if epsg else None,
+                    _crs_name(epsg),
                     f"Generado automáticamente desde PostGIS: {now:%Y-%m-%d %H:%M:%S}",
                     schema,
                     table,
