@@ -243,7 +243,7 @@ async def main():
                            derechos = COALESCE(NULLIF(derechos, ''), $8),
                            restricciones = COALESCE(NULLIF(restricciones, ''), $9),
                            crs_epsg = COALESCE(crs_epsg, $10),
-                           crs_nombre = CASE WHEN $16 IS NOT NULL THEN $16 ELSE crs_nombre END,
+                           crs_nombre = CASE WHEN $16::text IS NOT NULL THEN $16::text ELSE crs_nombre END,
                            tipo_geometria = COALESCE(NULLIF(tipo_geometria, ''), $11),
                            num_entidades = COALESCE(num_entidades, $12),
                            num_campos = COALESCE(NULLIF(num_campos, 0), $13),
