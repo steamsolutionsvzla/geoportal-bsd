@@ -24,14 +24,14 @@ services:
     env_file:
       - .env
     environment:
-      - DB_HOST=host.docker.internal
+      - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       # Aquí SÍ se expanden las variables
-      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@host.docker.internal:${DB_PORT}/${DB_NAME}
-      - GEOSERVER_URL=http://geoserver-bsd:8080/geoserver
+      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}
+      - GEOSERVER_URL=${GEOSERVER_URL}
       - GEOSERVER_USER=${GEOSERVER_USER}
       - GEOSERVER_PASSWORD=${GEOSERVER_PASSWORD}
       - GEOSERVER_WORKSPACE=${GEOSERVER_WORKSPACE}
