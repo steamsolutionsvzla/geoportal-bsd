@@ -202,12 +202,12 @@ async def main():
                            fuente = COALESCE(NULLIF(fuente, ''), 'Datos heredados'),
                            categorias_iso = CASE
                                WHEN categorias_iso IS NULL
-                                    OR categorias_iso = '[]'::jsonb
-                               THEN $4::jsonb ELSE categorias_iso END,
+                                    OR btrim(categorias_iso) IN ('', '[]')
+                               THEN $4 ELSE categorias_iso END,
                            palabras_clave = CASE
                                WHEN palabras_clave IS NULL
-                                    OR palabras_clave = '[]'::jsonb
-                               THEN $5::jsonb ELSE palabras_clave END,
+                                    OR btrim(palabras_clave) IN ('', '[]')
+                               THEN $5 ELSE palabras_clave END,
                            cuotas = COALESCE(NULLIF(cuotas, ''), $6),
                            licencias = COALESCE(NULLIF(licencias, ''), $7),
                            derechos = COALESCE(NULLIF(derechos, ''), $8),
@@ -251,7 +251,7 @@ async def main():
                         tipo_geometria, num_campos, fuente, fecha_carga
                     ) VALUES (
                         $1, $2, 'dataset', 'ES', $3,
-                        $4::jsonb, $5::jsonb, $6, $7,
+                        $4, $5, $6, $7,
                         $8, $9, $10, $11,
                         NULL, NULL, NULL, NULL,
                         0, 0, $12, $13,
