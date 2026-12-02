@@ -135,6 +135,8 @@ frontend/
 
   ```bash
   docker compose exec -T backend python scripts/inyectar_metadatos_genericos.py
+  # Forzar el resumen genérico también en fichas existentes:
+  docker compose exec -T backend python scripts/inyectar_metadatos_genericos.py --force-summary
   ```
 
   Alimenta la ficha del panel y los sidecars `.qmd`/`.xml` de las descargas.

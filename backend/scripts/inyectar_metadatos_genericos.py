@@ -7,14 +7,18 @@
 - Para las fichas existentes, rellena solo los campos genéricos vacíos
   (no sobrescribe títulos, resúmenes ni datos curados) y asegura contacto,
   palabras clave y estructura de campos.
+- Con ``--force-summary`` sobrescribe el resumen de todas las capas con el
+  texto genérico (útil mientras no haya validación externa).
 - Es idempotente: se puede ejecutar varias veces sin duplicar datos.
 
 Uso (dentro del contenedor del backend, con el .env cargado):
     python scripts/inyectar_metadatos_genericos.py
+    python scripts/inyectar_metadatos_genericos.py --force-summary
 
 En producción:
     docker compose exec -T backend python scripts/inyectar_metadatos_genericos.py
 """
+import argparse
 import asyncio
 import json
 import os
@@ -183,7 +187,7 @@ def _summary(native, schema, table, geom_type, count, epsg, fields, layer_name):
     return "\n".join(lines)
 
 
-async def main():
+async def main(force_summary: bool = False):
     groups = await GeoServerService.get_workspaces_with_layers()
     layers = [layer for group in groups for layer in (group.get("layers") or [])]
     print(f"Capas en GeoServer: {len(layers)}")
@@ -233,7 +237,10 @@ async def main():
                     """
                     UPDATE metadatos.metadata_capa
                        SET titulo = COALESCE(NULLIF(titulo, ''), $2),
-                           resumen = COALESCE(NULLIF(resumen, ''), $3),
+                           resumen = CASE
+                               WHEN $17::boolean THEN $3
+                               ELSE COALESCE(NULLIF(resumen, ''), $3)
+                           END,
                            fuente = COALESCE(NULLIF(fuente, ''), 'Datos heredados'),
                            categorias_iso = CASE
                                WHEN categorias_iso IS NULL
@@ -272,6 +279,7 @@ async def main():
                     schema,
                     table,
                     _crs_name(epsg),
+                    force_summary,
                 )
                 meta_id = existing
                 updated += 1
@@ -388,5 +396,17 @@ async def main():
     print(f"Listo. Insertados: {inserted} · Actualizados: {updated} · Total: {len(layers)}")
 
 
+def _parse_args():
+    parser = argparse.ArgumentParser(
+        description='Inyecta metadatos genéricos en todas las capas.')
+    parser.add_argument(
+        '--force-summary',
+        action='store_true',
+        help='Sobrescribe el resumen de todas las capas con el texto genérico.',
+    )
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    args = _parse_args()
+    asyncio.run(main(force_summary=args.force_summary))
