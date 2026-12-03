@@ -38,17 +38,6 @@ const VENEZUELA_BOUNDS = [[-73.95, 0.5], [-58.85, 13.15]];
 const MANAGER_MAP_BOUNDS = [[-79.5, -2.5], [-52.5, 18.5]];
 const MANAGER_MIN_ZOOM = 3.4;
 const VENEZUELA_PADDING = { top: 54, bottom: 48, left: 30, right: 30 };
-const LABEL_TEXT_SIZE = [
-  'interpolate',
-  ['linear'],
-  ['zoom'],
-  3.4, 14,
-  5, 18,
-  6, 22,
-  7, 26,
-  9, 32,
-  11, 38,
-];
 
 const state = {
   all: [],
@@ -710,29 +699,6 @@ function addLicenseLayers(map) {
       type: 'line',
       source: 'licencias-highlight',
       paint: { 'line-color': '#0b1b3a', 'line-width': 3.2 },
-    });
-  }
-
-  if (!map.getLayer('licencias-label')) {
-    map.addLayer({
-      id: 'licencias-label',
-      type: 'symbol',
-      source: 'licencias-gerencia',
-      minzoom: 3.4,
-      layout: {
-        'text-field': ['to-string', ['get', 'bloque']],
-        'text-font': ['Open Sans Regular'],
-        'text-size': LABEL_TEXT_SIZE,
-        'text-allow-overlap': true,
-        'text-ignore-placement': true,
-        'text-padding': 1,
-      },
-      paint: {
-        'text-color': '#0b1b3a',
-        'text-halo-color': '#ffffff',
-        'text-halo-width': 3,
-        'text-halo-blur': 0.4,
-      },
     });
   }
 
