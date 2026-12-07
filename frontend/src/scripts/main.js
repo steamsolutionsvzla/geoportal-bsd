@@ -46,6 +46,7 @@ import { openFeaturePopup, closeFeaturePopup } from './feature-popup.js';
 import { beginBusy, endBusy } from './busy-overlay.js';
 import { initCoordinateFilter } from './coord-filter.js';
 import { initShareView, applySharedView } from './share.js';
+import { initMapExport } from './map-export.js';
 import { attachLayerAttrTableEvents } from './attr-table.js';
 
 // =========================================================================
@@ -307,6 +308,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           // páginas quedan como no-op.
           initCoordinateFilter();
           initShareView(map);
+          initMapExport();
           await applySharedView(map);
         } finally {
           clearTimeout(initWatchdog);
