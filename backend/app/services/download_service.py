@@ -189,7 +189,32 @@ async def fetch_documents_in_geometry(
             return []
 
         selected = [c for c in _DOC_COLUMNS if c in available]
-        select_sql = ", ".join(f'"{c}"' for c in selected)
+
+        # Tabla interna de extensiones (SEG-Y 2D/3D). Si existe, la consulta
+        # usa la geometría real; si no, cae al punto de la capa visible.
+        ext_table = f'{table}_ext'
+        ext_cols = await conn.fetch(
+            """
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = $1 AND table_name = $2;
+            """,
+            schema, ext_table,
+        )
+        ext_available = {row["column_name"] for row in ext_cols}
+        has_ext = {"geom", "documento_id"} <= ext_available
+        if has_ext:
+            select_sql = ", ".join(f't."{c}"' for c in selected)
+            from_sql = (
+                f'"{schema}"."{table}" t '
+                f'LEFT JOIN "{schema}"."{ext_table}" e '
+                f'ON e."documento_id" = t."documento_id"'
+            )
+            geom_side = f'COALESCE(e."geom", t."{geom_col}")'
+        else:
+            select_sql = ", ".join(f'"{c}"' for c in selected)
+            from_sql = f'"{schema}"."{table}"'
+            geom_side = f'"{geom_col}"'
 
         def geom_expr(param: str) -> str:
             expr = f"ST_SetSRID(ST_GeomFromGeoJSON({param}), 4326)"
@@ -198,14 +223,14 @@ async def fetch_documents_in_geometry(
             return expr
 
         args: List[Any] = [json.dumps(geometry)]
-        where = f'ST_Intersects("{geom_col}", {geom_expr("$1")})'
+        where = f'ST_Intersects({geom_side}, {geom_expr("$1")})'
         if mask_geometry:
             args.append(json.dumps(mask_geometry))
             where += (
-                f' AND ST_Intersects("{geom_col}", {geom_expr("$2")})')
+                f' AND ST_Intersects({geom_side}, {geom_expr("$2")})')
 
         query = (
-            f'SELECT {select_sql} FROM "{schema}"."{table}" '
+            f'SELECT {select_sql} FROM {from_sql} '
             f'WHERE {where} LIMIT {max(1, int(limit))};'
         )
         rows = await conn.fetch(query, *args)
