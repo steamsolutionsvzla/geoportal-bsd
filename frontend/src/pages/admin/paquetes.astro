@@ -34,6 +34,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
           <th>Nombre</th>
           <th>Entidad / polígono</th>
           <th>Estado</th>
+          <th>Creado por</th>
           <th>Fecha de creación</th>
           <th>Archivos</th>
           <th>Formatos</th>
@@ -41,7 +42,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       </thead>
       <tbody id="paquetes-body">
         <tr>
-          <td colspan="7" class="admin-table-empty">Cargando paquetes…</td>
+          <td colspan="8" class="admin-table-empty">Cargando paquetes…</td>
         </tr>
       </tbody>
     </table>
@@ -135,9 +136,9 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       if (!items.length) {
         const row = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 7;
+        td.colSpan = 8;
         td.className = 'admin-table-empty';
-        td.textContent = 'No hay paquetes de datos todavía.';
+        td.textContent = 'No hay paquetes visibles para tu perfil.';
         row.appendChild(td);
         body.appendChild(row);
         return;
@@ -154,6 +155,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
           item.polygon_entity,
           item.state_entity,
           estado.label,
+          item.user_name,
           item.format_summary,
         ].filter(Boolean).join(' ').toLowerCase();
 
@@ -166,6 +168,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
         badge.textContent = estado.label;
         estadoTd.appendChild(badge);
         row.appendChild(estadoTd);
+        row.appendChild(cell(item.user_name));
         row.appendChild(cell(formatDate(item.create_date)));
         row.appendChild(cell(String(item.document_count ?? 0)));
         row.appendChild(
